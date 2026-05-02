@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html>
+<head>
+<style>
+  body { font-family: 'Sarabun', sans-serif; line-height: 1.6; color: #333; max-width: 800px; margin: 0 auto; padding: 20px; background-color: #f4f7f6; }
+  .quiz-container { background-color: white; padding: 30px; border-radius: 15px; box-shadow: 0 4px 6px rgba(0,0,0,0.1); }
+  .question { font-size: 1.2em; font-weight: bold; margin-bottom: 15px; color: #2c3e50; }
+  .options { display: grid; gap: 10px; margin-bottom: 20px; }
+  .option-btn { padding: 12px 20px; border: 2px solid #e0e0e0; border-radius: 8px; background: white; cursor: pointer; text-align: left; transition: all 0.2s; font-size: 1em; }
+  .option-btn:hover { border-color: #3498db; background-color: #ebf5fb; }
+  .option-btn.correct { background-color: #2ecc71; color: white; border-color: #27ae60; }
+  .option-btn.wrong { background-color: #e74c3c; color: white; border-color: #c0392b; }
+  .feedback { margin-top: 15px; padding: 15px; border-radius: 8px; display: none; font-weight: bold; }
+  .navigation { display: flex; justify-content: space-between; margin-top: 20px; }
+  button.nav-btn { padding: 10px 25px; border: none; border-radius: 5px; background-color: #3498db; color: white; cursor: pointer; }
+  button.nav-btn:disabled { background-color: #bdc3c7; cursor: not-allowed; }
+  .progress { margin-bottom: 20px; font-size: 0.9em; color: #7f8c8d; }
+  .score-display { text-align: center; font-size: 1.5em; font-weight: bold; color: #2c3e50; }
+</style>
+</head>
+<body>
+
+<div class="quiz-container">
+  <div id="quiz-content">
+    <div class="progress" id="progress">Question 1 of 20</div>
+    <div class="question" id="question-text">Loading...</div>
+    <div class="options" id="options-container"></div>
+    <div class="feedback" id="feedback"></div>
+    <div class="navigation">
+      <button class="nav-btn" id="prev-btn" onclick="prevQuestion()" disabled>Previous</button>
+      <button class="nav-btn" id="next-btn" onclick="nextQuestion()" disabled>Next</button>
+    </div>
+  </div>
+  <div id="result-page" style="display:none;">
+    <div class="score-display">จบแบบฝึกหัดแล้วค่ะ!</div>
+    <p id="final-score" style="text-align:center; font-size: 1.2em;"></p>
+    <center><button class="nav-btn" onclick="resetQuiz()">ทำใหม่อีกครั้ง</button></center>
+  </div>
+</div>
+
+<script>
+const quizData = [
+  { q: "I ________ play the piano when I was five, but I've forgotten how now.", a: ["can", "could", "must", "should"], c: 1, e: "ใช้ 'could' เพื่อบอกความสามารถในอดีตค่ะ" },
+  { q: "It’s a very formal party. You ________ wear a tie.", a: ["have to", "might", "could", "can"], c: 0, e: "ใช้ 'have to' เพราะเป็นกฎระเบียบหรือความจำเป็นค่ะ" },
+  { q: "You ________ touch that wire! It’s dangerous.", a: ["shouldn’t", "don’t have to", "mustn’t", "couldn’t"], c: 2, e: "ใช้ 'mustn’t' สำหรับข้อห้ามที่เด็ดขาดค่ะ" },
+  { q: "________ I borrow your pen for a moment?", a: ["Must", "May", "Should", "Would"], c: 1, e: "ใช้ 'May' ในการขออนุญาตอย่างสุภาพค่ะ" },
+  { q: "He’s not answering his phone. He ________ be asleep.", a: ["can", "might", "should", "must to"], c: 1, e: "ใช้ 'might' เมื่อเป็นการคาดคะเนที่มีความเป็นไปได้ค่ะ" },
+  { q: "I ________ go to the dentist tomorrow; I have a terrible toothache.", a: ["must", "can", "may", "might"], c: 0, e: "ใช้ 'must' เมื่อมีความจำเป็นอย่างยิ่งค่ะ" },
+  { q: "You ________ wash the dishes. I’ve already done them.", a: ["mustn’t", "shouldn’t", "don’t have to", "cannot"], c: 2, e: "ใช้ 'don’t have to' เมื่อไม่จำเป็นต้องทำค่ะ" },
+  { q: "If you want to lose weight, you ________ eat less junk food.", a: ["could", "shall", "should", "will"], c: 2, e: "ใช้ 'should' สำหรับการให้คำแนะนำค่ะ" },
+  { q: "________ you like some more tea?", a: ["Will", "Can", "Should", "Would"], c: 3, e: "ใช้ 'Would you like...' ในการเสนอสิ่งของอย่างสุภาพค่ะ" },
+  { q: "The sky is very dark. It ________ rain soon.", a: ["can", "must", "may", "should"], c: 2, e: "ใช้ 'may' เพื่อคาดคะเนความเป็นไปได้ตามหลักฐานที่มีค่ะ" },
+  { q: "I’m sorry, I ________ help you right now. I’m very busy.", a: ["couldn’t", "can’t", "mustn’t", "shouldn’t"], c: 1, e: "ใช้ 'can’t' บอกความไม่สามารถในปัจจุบันค่ะ" },
+  { q: "We ________ be late for the meeting. The boss is very strict.", a: ["don’t have to", "shouldn’t", "can", "might not"], c: 1, e: "ใช้ 'shouldn’t' คือไม่ควรทำ (เตือนตัวเองหรือผู้อื่น)ค่ะ" },
+  { q: "Drivers ________ stop at a red light.", a: ["must", "could", "may", "can"], c: 0, e: "ใช้ 'must' สำหรับกฎหมายหรือข้อบังคับค่ะ" },
+  { q: "When I was younger, I ________ run 10 kilometers without stopping.", a: ["can", "could", "should", "might"], c: 1, e: "ใช้ 'could' บอกความสามารถในอดีตค่ะ" },
+  { q: "You ________ take an umbrella. It’s not going to rain.", a: ["mustn’t", "needn’t", "couldn’t", "may not"], c: 1, e: "ใช้ 'needn’t' หมายถึง ไม่จำเป็นต้องทำค่ะ" },
+  { q: "________ you open the window, please? It’s hot in here.", a: ["Should", "Must", "Could", "May"], c: 2, e: "ใช้ 'Could' ในการขอร้องผู้อื่นอย่างสุภาพค่ะ" },
+  { q: "I ________ be able to come to the party, but I’m not sure yet.", a: ["must", "should", "might", "can"], c: 2, e: "ใช้ 'might' เมื่อไม่แน่ใจ 100% ค่ะ" },
+  { q: "You ________ tell anyone my secret. Promise?", a: ["don’t have to", "wouldn’t", "mustn’t", "couldn’t"], c: 2, e: "ใช้ 'mustn’t' เพื่อสั่งห้ามไม่ให้ทำค่ะ" },
+  { q: "He ________ speak three languages fluently.", a: ["can", "must", "should", "may"], c: 0, e: "ใช้ 'can' บอกความสามารถในปัจจุบันค่ะ" },
+  { q: "If you feel sick, you ________ see a doctor.", a: ["will", "shall", "should", "would"], c: 2, e: "ใช้ 'should' สำหรับแนะนำสิ่งที่ควรทำค่ะ" }
+];
+
+let currentQ = 0;
+let score = 0;
+let answered = Array(quizData.length).fill(null);
+
+function loadQuestion() {
+  const q = quizData[currentQ];
+  document.getElementById('progress').innerText = `Question ${currentQ + 1} of ${quizData.length}`;
+  document.getElementById('question-text').innerText = q.q;
+  const container = document.getElementById('options-container');
+  container.innerHTML = '';
+  const feedback = document.getElementById('feedback');
+  feedback.style.display = 'none';
+
+  q.a.forEach((opt, index) => {
+    const btn = document.createElement('button');
+    btn.className = 'option-btn';
+    btn.innerText = opt;
+    if (answered[currentQ] !== null) {
+      btn.disabled = true;
+      if (index === q.c) btn.classList.add('correct');
+      if (index === answered[currentQ] && index !== q.c) btn.classList.add('wrong');
+    } else {
+      btn.onclick = () => selectOption(index);
+    }
+    container.appendChild(btn);
+  });
+
+  if (answered[currentQ] !== null) {
+    showFeedback();
+  }
+
+  document.getElementById('prev-btn').disabled = currentQ === 0;
+  document.getElementById('next-btn').disabled = answered[currentQ] === null;
+  if(currentQ === quizData.length -1 && answered[currentQ] !== null) {
+      document.getElementById('next-btn').innerText = "Finish";
+  } else {
+      document.getElementById('next-btn').innerText = "Next";
+  }
+}
+
+function selectOption(idx) {
+  answered[currentQ] = idx;
+  if (idx === quizData[currentQ].c) score++;
+  loadQuestion();
+}
+
+function showFeedback() {
+  const q = quizData[currentQ];
+  const feedback = document.getElementById('feedback');
+  feedback.style.display = 'block';
+  if (answered[currentQ] === q.c) {
+    feedback.style.backgroundColor = '#d4edda';
+    feedback.style.color = '#155724';
+    feedback.innerText = "ถูกต้องค่ะ! " + q.e;
+  } else {
+    feedback.style.backgroundColor = '#f8d7da';
+    feedback.style.color = '#721c24';
+    feedback.innerText = "ยังไม่ถูกนะคะ... คำตอบที่ถูกคือ: " + q.a[q.c] + ". " + q.e;
+  }
+}
+
+function nextQuestion() {
+  if (currentQ < quizData.length - 1) {
+    currentQ++;
+    loadQuestion();
+  } else {
+    showResult();
+  }
+}
+
+function prevQuestion() {
+  if (currentQ > 0) {
+    currentQ--;
+    loadQuestion();
+  }
+}
+
+function showResult() {
+  document.getElementById('quiz-content').style.display = 'none';
+  document.getElementById('result-page').style.display = 'block';
+  document.getElementById('final-score').innerText = `คุณได้คะแนน ${score} เต็ม ${quizData.length} คะแนนค่ะ`;
+}
+
+function resetQuiz() {
+  currentQ = 0;
+  score = 0;
+  answered = Array(quizData.length).fill(null);
+  document.getElementById('quiz-content').style.display = 'block';
+  document.getElementById('result-page').style.display = 'none';
+  loadQuestion();
+}
+
+loadQuestion();
+</script>
+
+</body>
+</html>
